@@ -24,7 +24,7 @@ if [ ! -f wp3_boot/kernel_raw.bin ]; then
     bash ./fetch_and_build.sh || exit 1
 fi
 
-rm -f serial.log
+rm -f serial.log qemu.log
 
 $QEMU -L ./bios \
   -M pc -cpu EPYC -m 2G -smp 8 \
@@ -32,7 +32,7 @@ $QEMU -L ./bios \
   -display none -serial null -monitor none \
   -chardev file,id=dbg,path=serial.log \
   -device isa-debugcon,iobase=0x402,chardev=dbg \
-  -no-reboot 2>/dev/null &
+  -no-reboot 2>qemu.log &
 QPID=$!
 
 # stop early after 45s of silence (kernel alive-but-quiet or halted)
