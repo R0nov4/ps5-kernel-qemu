@@ -21,7 +21,8 @@ image. It does not modify `build_kernel.py` or `wp3_boot/kernel_raw.bin`.
 | File | Purpose |
 |---|---|
 | `pid1.elf` | minimal static ELF64 (OSABI=9, x86-64), entry `0x70001000`; prints an ASCII PlayStation logo followed by `ORBIS PID 1 ALIVE!` to debugcon `0x402` then spins |
-| `serial.userland_success.log` | boot log with the marker and no trap/panic |
+| `serial.userland_success.log` | boot log with the logo, marker and no trap/panic |
+`pslogo_screen.png` | QEMU `screendump` of the VGA text screen showing the logo |
 | `../scripts/build_p1_elf.py` | rebuilds `pid1.elf` |
 | `../scripts/patch_userland_test.py` | writes `wp3_boot/kernel_raw.userland.bin` |
 
@@ -42,6 +43,10 @@ qemu-system-x86_64 -L ./bios -M pc -cpu EPYC -m 2G -smp 8 \
   -no-reboot
 grep -a 'ORBIS PID 1 ALIVE!' serial.userland.log
 ```
+
+To capture the VGA screen, start QEMU with `-monitor unix:/tmp/mon.sock,server,nowait`
+and send `screendump screen.ppm` to the monitor; `pslogo_screen.png` is the
+result converted to PNG.
 
 GDB confirmation of the ring-3 transition (QEMU with `-s`):
 
