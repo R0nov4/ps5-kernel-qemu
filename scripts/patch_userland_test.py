@@ -19,7 +19,7 @@ BASE = 'wp3_boot/kernel_raw.bin'
 OUT = 'wp3_boot/kernel_raw.userland.bin'
 BASE_MD5 = '520808c90b58241f454baeae0db0c8cc'
 BARRIER = 0x9E92AA50
-CAVE = 0x9E4042DA          # verify pristine CC
+CAVE = 0x9E40013F          # verify pristine CC
 EMBED = 0x9E415183         # 0x1100 pristine CC: embedded userland ELF image
 PROC0 = 0xFFFFFFFFA1978EF8
 P_PID_OFF = 0xBC           # struct proc: p_state @0xb8, p_pid @0xbc
@@ -34,7 +34,7 @@ assert hashlib.md5(img).hexdigest() == BASE_MD5, 'unexpected base image'
 
 # caves must be pristine
 cave_off = CAVE - KTEXT
-assert all(b == 0xCC for b in img[cave_off:cave_off + 0x100]), 'cave not pristine'
+assert all(b == 0xCC for b in img[cave_off:cave_off + 0x180]), 'cave not pristine'
 embed_off = EMBED - KTEXT
 assert all(b == 0xCC for b in img[embed_off:embed_off + 0x2000]), 'embed area not pristine'
 elf = open('userland/pid1.elf', 'rb').read()
@@ -53,6 +53,10 @@ ASM = f"""
     mov esi, 0x1000
     movabs rax, 0xffffffff9e648ff0
     call rax
+    movabs rdi, 0xffff8e7700520000
+    mov esi, 0x1000
+    movabs rax, 0xffffffff9e648ff0
+    call rax
     mov rax, cr3
     movabs rdx, 0xfffffffffffff000
     and rax, rdx
@@ -63,6 +67,10 @@ ASM = f"""
     mov qword ptr [rax], 0x510007
     movabs rax, 0xffff8e7700500008
     mov qword ptr [rax], 0x510007
+    movabs rax, 0xffff8e7700510000
+    mov qword ptr [rax], 0x520007
+    movabs rax, 0xffff8e77005205c0
+    mov qword ptr [rax], 0xb8017
     movabs rax, 0xffff8e7700510010
     mov qword ptr [rax], 0x400087
     movabs rax, 0xffff8e7700510c00
@@ -85,7 +93,7 @@ ASM = f"""
 """
 enc, _ = ks.asm(ASM, CAVE)
 code = bytes(enc)
-assert len(code) <= 0x100, len(code)
+assert len(code) <= 0x180, len(code)
 img[cave_off:cave_off + len(code)] = code
 
 # hook barrier entry: 5-byte E9 + 3 NOPs over the original prologue
