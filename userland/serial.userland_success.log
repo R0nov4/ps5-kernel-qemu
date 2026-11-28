@@ -37,13 +37,13 @@ Using pmtimer, ioport 0x608
 PCI: init bdf=00:02.0 id=1234:1111
 PCI: init bdf=00:03.0 id=8086:100e
 PCI: Using 00:02.0 for primary VGA
-handle_smp: apic_id=0x1
-handle_smp: apic_id=0x2
 handle_smp: apic_id=0x4
-handle_smp: apic_id=0x5
-handle_smp: apic_id=0x7
 handle_smp: apic_id=0x6
+handle_smp: apic_id=0x5
 handle_smp: apic_id=0x3
+handle_smp: apic_id=0x2
+handle_smp: apic_id=0x7
+handle_smp: apic_id=0x1
 Found 8 cpu(s) max supported 8 cpu(s)
 Copying PIR from 0x7efffbe0 to 0x000f5560
 Copying MPTABLE from 0x00006cfc/7efe1f60 to 0x000f5480
@@ -1185,7 +1185,7 @@ L2 unified cache: 512 kbytes, 64 bytes/line, 1 lines/tag, 8-way associative
 Hypervisor: Origin = "TCGTCGTCGTCG"
 CPU Features: SMAP Enabled, UMIP Disabled
 Event timer "LAPIC" quality 400
-LAPIC: ipi_wait() us multiplier 2 (r 73976384 tsc 1600000000)
+LAPIC: ipi_wait() us multiplier 2 (r 71292441 tsc 1600000000)
 ACPI APIC Table: <BOCHS  BXPC    >
 FreeBSD/SMP: Multiprocessor System Detected: 0 CPUs
 FreeBSD/SMP: 0 package(s)
@@ -1403,12 +1403,12 @@ module_register_init: MOD_LOAD (transactionfs, 0xffffffff9e658580, 0xffffffffa0c
 module_register_init: MOD_LOAD (cd9660, 0xffffffff9e658580, 0xffffffffa05de518) error 17
 module_register_init: MOD_LOAD (devfs, 0xffffffff9e658580, 0xffffffff9fea9440) error 17
 module_register_init: MOD_LOAD (unionfs, 0xffffffff9e658580, 0xffffffffa0c79428) error 17
-[Error]: lapic: calib failed(499119Mhz, 2)
+[Error]: lapic: calib failed(487734Mhz, 2)
 lapic: Divisor 2, Frequency 12500000 Hz
 Timecounters tick every 1.000 msec
 Session ID: 00000000000000000000000000000000
 tcp_init: net.inet.tcp.tcbhashsize auto tuned to 512
-[Error]: lapic: calib failed(479494Mhz, 2)
+[Error]: lapic: calib failed(478341Mhz, 2)
 lapic: Divisor 2, Frequency 12500000 Hz
 [Error]: lapic: calib failed(477014Mhz, 2)
 lapic: Divisor 2, Frequency 12500000 Hz
@@ -1423,7 +1423,7 @@ failed to kick bufdaemon 'SceBufdaemon2'
 failed to kick bufdaemon 'SceBufdaemon0'
 failed to kick bufdaemon 'SceBufdaemon1'
 failed to kick bufdaemon 'SceBufdaemon2'
-Warning: invalid tsc freq = 62579332
+Warning: invalid tsc freq = 58768123
 _taskqueue_start_threads: kthread_add(cpumode_taskq): error 12ERROR: sblServiceRequest(103) sceSblDriverSendMsg 1073774592
 ERROR: ivmStart(528) SysMail failed: 1073774592
 TSC clock: 1600000000 Hz
@@ -1433,4 +1433,19 @@ module_register_init: MOD_LOAD (a53mm, 0xffffffff9e6588e0, 0) error 16
 cdinit_proc kproc_create fail.
 ERROR: sblServiceRequest(103) sceSblDriverSendMsg 1073774592
 ERROR: sceSblServiceSpawn(179) sceSblServiceSysMailSend 1073774592
+@@@@                  
+             @@@@@@@@@@            
+             @@@@@@ @@@@@@         
+             @@@@@@  @@@@@@        
+             @@@@@@  @@@@@@        
+             @@@@@@  @@@@@@        
+             @@@@@@  @@@@@@        
+             @@@@@@  @@@@@         
+        @@@@ @@@@@@                
+   @@@@@@@@@ @@@@@@ @@@@@@@@@@@@@@ 
+@@@@@@@      @@@@@@ @@      @@@@@@@
+ @@@@@@@@@@@ @@@@@@   @@@@@@@@@@   
+             @@@@@@ @@@@@@@     @  
+                @@@ @          @@@ 
+
 ORBIS PID 1 ALIVE!

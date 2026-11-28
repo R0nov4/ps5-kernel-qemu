@@ -20,7 +20,7 @@ image. It does not modify `build_kernel.py` or `wp3_boot/kernel_raw.bin`.
 
 | File | Purpose |
 |---|---|
-| `pid1.elf` | minimal static ELF64 (OSABI=9, x86-64), entry `0x70001000`; prints `ORBIS PID 1 ALIVE!` to debugcon `0x402` then spins |
+| `pid1.elf` | minimal static ELF64 (OSABI=9, x86-64), entry `0x70001000`; prints an ASCII PlayStation logo followed by `ORBIS PID 1 ALIVE!` to debugcon `0x402` then spins |
 | `serial.userland_success.log` | boot log with the marker and no trap/panic |
 | `../scripts/build_p1_elf.py` | rebuilds `pid1.elf` |
 | `../scripts/patch_userland_test.py` | writes `wp3_boot/kernel_raw.userland.bin` |

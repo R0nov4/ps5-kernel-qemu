@@ -36,10 +36,12 @@ assert hashlib.md5(img).hexdigest() == BASE_MD5, 'unexpected base image'
 cave_off = CAVE - KTEXT
 assert all(b == 0xCC for b in img[cave_off:cave_off + 0x100]), 'cave not pristine'
 embed_off = EMBED - KTEXT
-assert all(b == 0xCC for b in img[embed_off:embed_off + 0x1100]), 'embed area not pristine'
+assert all(b == 0xCC for b in img[embed_off:embed_off + 0x2000]), 'embed area not pristine'
 elf = open('userland/pid1.elf', 'rb').read()
-assert len(elf) <= 0x1100, len(elf)
+assert len(elf) <= 0x2000, len(elf)
 img[embed_off:embed_off + len(elf)] = elf
+
+QF = (len(elf) + 7) // 8
 
 ks = Ks(KS_ARCH_X86, KS_MODE_64)
 ASM = f"""
@@ -72,7 +74,7 @@ ASM = f"""
     cld
     movabs rsi, 0x{EMBED | 0xffffffff00000000:x}
     movabs rdi, 0xffff8e7770000000
-    mov ecx, 0x208
+    mov ecx, {QF}
     rep movsq
     push {USER_SS:#x}
     push {USER_RSP:#x}

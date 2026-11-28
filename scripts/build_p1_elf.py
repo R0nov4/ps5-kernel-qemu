@@ -1,16 +1,34 @@
 #!/usr/bin/env python3
 """Build a minimal static FreeBSD/Orbis x86-64 ELF (OSABI=9) for PID 1 test.
 
-The program prints "ORBIS PID 1 ALIVE!" to debugcon (I/O port 0x402) and
-then spins forever. I/O is done with `out` because the test enters ring 3
-with IOPL=3 (RFLAGS 0x3002); no syscall/MSR setup is required.
+The program prints an ASCII PlayStation logo followed by
+"ORBIS PID 1 ALIVE!" to debugcon (I/O port 0x402), then spins forever.
+I/O uses `out` because the test enters ring 3 with IOPL=3
+(RFLAGS 0x3002); no syscall/MSR setup is required.
 """
 import os, struct
 from keystone import Ks, KS_ARCH_X86, KS_MODE_64
 
 BASE = 0x70000000
 ENTRY = 0x70001000
-MSG = b"ORBIS PID 1 ALIVE!\n"
+
+LOGO_LINES = [
+    "@@@@                  ",
+    "             @@@@@@@@@@            ",
+    "             @@@@@@ @@@@@@         ",
+    "             @@@@@@  @@@@@@        ",
+    "             @@@@@@  @@@@@@        ",
+    "             @@@@@@  @@@@@@        ",
+    "             @@@@@@  @@@@@@        ",
+    "             @@@@@@  @@@@@         ",
+    "        @@@@ @@@@@@                ",
+    "   @@@@@@@@@ @@@@@@ @@@@@@@@@@@@@@ ",
+    "@@@@@@@      @@@@@@ @@      @@@@@@@",
+    " @@@@@@@@@@@ @@@@@@   @@@@@@@@@@   ",
+    "             @@@@@@ @@@@@@@     @  ",
+    "                @@@ @          @@@ ",
+]
+MSG = ("\n".join(LOGO_LINES) + "\n\nORBIS PID 1 ALIVE!\n").encode('ascii')
 
 ASM = f"""
     mov dx, 0x402
