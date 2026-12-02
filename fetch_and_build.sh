@@ -9,8 +9,8 @@ GZ_NAME="kernel-13.60-live.bin.gz"
 RAW_NAME="kernel-13.60-live.bin"
 FINAL_BIN="wp3_boot/kernel_raw.bin"
 
-URL_PRIMARY="https://github.com/terrafirma2021/ps5-13.60-kernel-dump/raw/main/kernel-13.60-live.bin.gz"
-URL_LFS_DIRECT="https://media.githubusercontent.com/media/terrafirma2021/ps5-13.60-kernel-dump/main/kernel-13.60-live.bin.gz"
+URL_PRIMARY="https://raw.githubusercontent.com/danthespal/ps5-13.60-kernel-dump/main/kernel-13.60-live.bin.gz"
+URL_LFS_DIRECT="https://media.githubusercontent.com/media/danthespal/ps5-13.60-kernel-dump/main/kernel-13.60-live.bin.gz"
 
 echo "=== [PS5 13.60 QEMU Boot Kit Auto-Builder] ==="
 
