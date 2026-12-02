@@ -10,8 +10,9 @@
 ![image](https://img.shields.io/badge/kernel__raw.bin-65%2C224%2C704%20B-8250df?style=for-the-badge)
 ![status](https://img.shields.io/badge/status-late%20SYSINIT%20%C2%B7%20crash--free%20log-2da44e?style=for-the-badge)
 ![md5](https://img.shields.io/badge/image%20md5-520808c9…-lightgrey?style=for-the-badge)
+![ring3](https://img.shields.io/badge/ring%203-experimental%20(synthetic%20PID%201)-0969da?style=for-the-badge)
 
-**[TL;DR](#-tldr) · [Status](#-status-at-a-glance) · [Quickstart](#-quickstart) · [Architecture](#-architecture) · [Deep dive](#-technical-deep-dive) · [Patch methodology](#-patch-methodology-caves-slots-seeds) · [Timeline](#-work-package-timeline-wp1--wp32) · [Layout](#-repository-layout) · [Integrity](#-integrity--reproducibility) · [Caveats](#-known-limitations--honest-caveats) · [Next steps](#-next-steps--triage-playbook)**
+**[TL;DR](#-tldr) · [Status](#-status-at-a-glance) · [Ring 3 test](#-experimental-ring-3--userland) · [Quickstart](#-quickstart) · [Architecture](#-architecture) · [Deep dive](#-technical-deep-dive) · [Patch methodology](#-patch-methodology-caves-slots-seeds) · [Timeline](#-work-package-timeline-wp1--wp32) · [Layout](#-repository-layout) · [Integrity](#-integrity--reproducibility) · [Caveats](#-known-limitations--honest-caveats) · [Next steps](#-next-steps--triage-playbook)**
 
 </div>
 
@@ -65,6 +66,7 @@ patched kernel image (`wp3_boot/kernel_raw.bin`) ship inside the archive.
 | **SYSINIT stages** | 1,235 unique stages after reconstruction (1,236 slots incl. terminator); last documented march: stages up to ≈ #1339 (`WP23: sysinit walk complete; parking.` is the designed park point) |
 | **Machine** | `qemu-system-x86_64 -M pc -cpu EPYC -m 2G -smp 8`, **TCG** (no KVM required) |
 | **Console path** | kernel `putc` → patched to `out 0x402` → QEMU `isa-debugcon` → `serial.log` |
+| **Experimental Ring-3 test** | Separate non-destructive image (`wp3_boot/kernel_raw.userland.bin`) enters Ring 3 (`CS=0x43`) via synthetic `IRETQ` and prints ASCII PS logo + `ORBIS PID 1 ALIVE!` (PR #2; shipped base image untouched) |
 
 ### 🗺 Boot-log anatomy (line numbers refer to the shipped `serial.log`)
 
@@ -102,6 +104,40 @@ patched kernel image (`wp3_boot/kernel_raw.bin`) ship inside the archive.
 
 ---
 
+## 🧪 Experimental Ring 3 / Userland
+
+PR #2 adds a **non-destructive Ring-3 experiment** on top of the shipped image (leaving `build_kernel.py` and `wp3_boot/kernel_raw.bin` untouched).
+
+<div align="center">
+
+![PlayStation ASCII logo and ORBIS PID 1 ALIVE! rendered from Ring 3](userland/pslogo_screen.png)
+
+*Static ELF64 (`userland/pid1.elf`) executing in Ring 3 (`CS=0x43`, `RIP=0x70001000`) and painting the VGA text buffer (`0xB8000`) + debugcon (`0x402`).*
+
+</div>
+
+- **Synthetic PID 1 (`userland/pid1.elf`):** `scripts/build_p1_elf.py` builds a minimal static ELF64 (`OSABI=9`, entry `0x70001000`). `scripts/patch_userland_test.py` writes a separate `wp3_boot/kernel_raw.userland.bin` that hooks the post-SYSINIT barrier (`0x9E92AA50`), sets up user page-table entries via DMAP, loads the ELF at physical `0x70000000`, relabels `proc0` as PID 1, and transitions to Ring 3 via a hand-built `IRETQ` (`CS=0x43`, `SS=0x3B`, `RFLAGS=0x3002`, `IOPL=3`). Verified crash-free in `userland/serial.userland_success.log`.
+- **Real FreeBSD binary probe (partial):** `scripts/patch_freebsd_userland.py` + `gdb/inject_freebsd.gdb` inject a statically linked FreeBSD 15.0 `/rescue/echo` binary (`OSABI=9`) into guest RAM. Confirmed to execute ~770 instructions in Ring 3 (`CS=0x43`) before hitting `#GP` due to FreeBSD 15 `libc` / PS5 kernel ABI mismatches (see `userland/REAL_USERLAND.md`).
+
+```bash
+# Reproduce the Ring-3 experiment (from repo root)
+python3 scripts/build_p1_elf.py
+python3 scripts/patch_userland_test.py
+
+qemu-system-x86_64 -L ./bios -M pc -cpu EPYC -m 2G -smp 8 \
+  -kernel wp3_boot/trampoline.elf \
+  -initrd wp3_boot/kernel_raw.userland.bin \
+  -display none -serial null -monitor none \
+  -chardev file,id=dbg,path=serial.userland.log \
+  -device isa-debugcon,iobase=0x402,chardev=dbg \
+  -no-reboot
+grep -a 'ORBIS PID 1 ALIVE!' serial.userland.log
+```
+
+> **Honest scope:** This is a **synthetic** Ring-3 transition (`proc0` relabelled + manual `IRETQ`), not a natural `create_init → start_init → kern_execve` boot with a mounted rootfs. See `userland/README.md` for full GDB verification steps.
+
+---
+
 ## 🚀 Quickstart
 
 ### Requirements
@@ -130,6 +166,7 @@ bash run.sh 240
 `run.sh` auto-detects QEMU, wipes the old `serial.log`, boots, and **stops early after 45 s without new serial output**
 (once the log is > 200 bytes), then prints the last 25 lines. If `wp3_boot/kernel_raw.bin` is missing it calls
 `fetch_and_build.sh` (Path B) automatically.
+QEMU stderr (including TCG CPUID warnings) is logged to `qemu.log` on each run rather than discarded.
 
 ### Path B — rebuild the kernel image from the public dump
 
@@ -137,7 +174,7 @@ bash run.sh 240
 bash fetch_and_build.sh
 ```
 
-What it does: downloads `kernel-13.60-live.bin.gz` from the public GitHub repo (with a Git-LFS media-endpoint fallback),
+What it does: downloads `kernel-13.60-live.bin.gz` from the `danthespal/ps5-13.60-kernel-dump` mirror (replacing the now-404 `terrafirma2021` upstream; identical SHA-256 `c3f745e2…cddd`; with a Git-LFS media-endpoint fallback),
 decompresses it, and runs `build_kernel.py`, which verifies the **base md5** `ca43f306298bab963974f2c2b028f4b8`,
 applies a zlib+base64-packed byte-diff, and asserts the **target md5** `520808c90b58241f454baeae0db0c8cc`.
 If the image already verifies, it exits immediately ("Nothing to do").
@@ -304,7 +341,7 @@ RAM[0x40000000,0x7FFE0000) + RESERVED[0x7FFE0000,0x80000000)`.
 
 | Fact | Value |
 |---|---|
-| Public dump | `terrafirma2021/ps5-13.60-kernel-dump` — 103,546,880 B, SHA-256 `c3f745e25dc25ee7afef89eb418b295b6334bbefe8aa17e6886483c35d78cddd` (exact match); 688 zero pages at data VA `0xffffffffa4400000–0xa46b0000` |
+| Public dump | `danthespal/ps5-13.60-kernel-dump` mirror (originally `terrafirma2021/ps5-13.60-kernel-dump`, now 404) — 103,546,880 B, SHA-256 `c3f745e25dc25ee7afef89eb418b295b6334bbefe8aa17e6886483c35d78cddd` (exact match); 688 zero pages at data VA `0xffffffffa4400000–0xa46b0000` |
 | Nature of the dump | A **live, post-decryption** snapshot of a running kernel — *not resumable*, so it is **reconstructed** into a cold-bootable image |
 | Kernel identity | `r229358/releases/13.60 Jul 17 2026 amd64`, `mDBG: Kernel Build ID = 99dd70d51abadddd`, source tree prefix `W:/Build/J03950001/sys/freebsd/sys/…`, FreeBSD 9.3-style `SI_SUB` ordering |
 | Reconstructed ELF (WP2) | 62.2 MiB, `e_entry = 0xffffffff9e642a90`; `PT_LOAD .text 0xffffffff9e3f0000 / 0xCC0000 / R+E / paddr 0x1E3F0000`, `PT_LOAD .data 0xffffffff9f0b0000 / 0x3174000 / RW / paddr 0x1F0B0000`; SHA-256 `e87dbe64…7cae` |
@@ -589,6 +626,7 @@ ps5-13.60-qemu-boot/                       636 files · 138.4 MB unpacked · 18.
 ├── gdb/                     (165 files)   GDB command scripts + captured outputs from the forensics rounds
 ├── ps5_wp1/  ps5_wp2/  ps5_wp3/           analysis deliverables of work packages 1–3
 ├── docs_reports/            (14 files)    milestone serial logs and per-WP reports
+├── userland/                (6 files)     experimental Ring-3 ELF (`pid1.elf`), VGA screendump, logs, and notes (`README.md`, `REAL_USERLAND.md`)
 └── scripts/                 (385 files)   analysis tools, patchers, build chains, runners
 ```
 
@@ -714,7 +752,7 @@ stat -c '%s' wp3_boot/kernel_raw.bin
 
 ## ⚠️ Known limitations & honest caveats
 
-1. **Not a PS5 emulator.** Only the kernel runs, as an x86-64 FreeBSD-style kernel. No userland, no GPU (Oberon), no SSD complex, no Syscon/Titania/Baikal devices — the SBL/mailbox lines (`sceSblDriverSendMsg 1073774592`) fail by design.
+1. **Not a PS5 emulator.** Only the kernel runs, as an x86-64 FreeBSD-style kernel. No real Orbis userland or rootfs (only the synthetic Ring-3 experiment in `userland/`), no GPU (Oberon), no SSD complex, no Syscon/Titania/Baikal devices — the SBL/mailbox lines (`sceSblDriverSendMsg 1073774592`) fail by design.
 2. **The "ENOMEM era".** Most `kthread_add` / `kproc_create` calls fail on purpose (error 12), so there is no real scheduler hand-off yet. The designed end-of-walk park (`WP23: sysinit walk complete; parking.`) is **not** present in the shipped `serial.log`.
 3. **TCG only.** Under KVM, remaining `rdmsr` sites and the unknown-MSR policy of the host may fault. LAPIC calibration fails (`calib failed(…)`, fallback 12.5 MHz) and TSC warnings are expected.
 4. **Seed-window audit.** The arena pool and the malloc window overlap in `[0x3F200000, 0x3F740000)` as recorded (see the audit note).
@@ -741,9 +779,7 @@ Sony Interactive Entertainment.
 
 ## 🧭 Next steps & triage playbook
 
-**Where things stand.** The last line of the shipped log is `sx_slock(allproc): SceSwapper has nonsleeping lock` after the
-`TSC-low` timecounter registration (sysinit #1328 era). No trap, panic or dump follows. Whether QEMU then idles or spins is not
-recorded — **first re-run and look.**
+**Where things stand (confirmed via GDB in PR #2).** The last line of the shipped log is `sx_slock(allproc): SceSwapper has nonsleeping lock` after the `TSC-low` timecounter registration. GDB confirms that `mi_startup()` drains all 1,236 SYSINIT slots (`done=1235`, `dummy=1`, `pending=0`), then enters stock kernel code at `0x9E92AA50..0x9E92AD20` (no patches there) and spins in `msleep(..., "swprsus", ...)` at `0x9E92ACAD` waiting on a flag at `0xA1979DE0` that stays `0`. Meanwhile, `create_init()`'s `fork1()` returns `ENOMEM (12)` and the WP18 guard at `0x9E401F80` skips the success body, so `start_init` never runs and `allproc` contains only `proc0`. `cpu_switch` remains stubbed by `cave43`, `gs:[8]` is reseeded to `thread0`, and CPUs 1–7 stay halted in SeaBIOS.
 
 The tail of the shipped `serial.log` (text, not a screenshot):
 
@@ -802,8 +838,7 @@ gdb -q -batch \
 **Pre-triaged shortlists:** `docs_reports/wp29_retry_scan.txt` (863 patterns), `wp28_report.txt` (R1 rows),
 `wp27_g48_report.txt` (3 skipped + 19 BSS candidates), `wp26_g46_report.txt` (184 skipped panic sites).
 
-**Roadmap beyond SYSINIT (from the worklog):** scheduler hand-off at `0x9e92aa50` (kthreads, idle loop) → real device models
-(AHCI/scbus) → GPU/Syscon stubs → KVM with an out-of-tree hypercall/MSR shim (stock KVM answers unknown `VMMCALL` with `-ENOSYS`).
+**Roadmap beyond SYSINIT:** fix `fork1()` `ENOMEM (12)` inside `create_init()` and restore its success body → un-stub `cpu_switch` (`cave43`) for real scheduler hand-off → test real `syscall`/`sysretq` round-trips from Ring 3 (without `IOPL=3`) → real device models (AHCI/scbus) → GPU/Syscon stubs → KVM with an out-of-tree hypercall/MSR shim (stock KVM answers unknown `VMMCALL` with `-ENOSYS`).
 
 ---
 
@@ -832,7 +867,8 @@ gdb -q -batch \
 
 ## 🙏 Credits & sources
 
-* Public 13.60 kernel dump: `terrafirma2021/ps5-13.60-kernel-dump`.
+* Public 13.60 kernel dump: `danthespal/ps5-13.60-kernel-dump` mirror (originally `terrafirma2021/ps5-13.60-kernel-dump`, now 404).
+* Contributors: [@pristochelovek097](https://github.com/pristochelovek097) (PR #2 — dump mirror fix, `qemu.log` capture, post-SYSINIT GDB diagnostics, experimental Ring-3 entry and FreeBSD `/rescue/echo` probe).
 * Tooling: QEMU, SeaBIOS, GDB, capstone, keystone, nasm/binutils.
 * Reference material used for cross-checking: FreeBSD 9.3 `kernel.h` (`SI_SUB` enum) and public PS5 research (TitaniaPy, Byepervisor-Reborn notes, the Orbital PS4 emulator as an LLE precedent).
 
